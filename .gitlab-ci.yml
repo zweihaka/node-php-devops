@@ -3,5 +3,7 @@ stages:
 
 test_job:
     stage: test
+    tags:
+        - devops
     script:
-        - echo "Runner is working."
+        - echo "Self-hosted runner is working"
