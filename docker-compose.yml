@@ -1,0 +1,44 @@
+services:
+    mysql:
+        image: mysql:8.0
+        environment:
+            MYSQL_ROOT_PASSWORD: ${DB_PASS}
+            MYSQL_DATABASE: ${DB_NAME}
+            MYSQL_USER: ${DB_USER}
+            MYSQL_PASSWORD: ${DB_PASS}
+        volumes:
+            - ./db/data:/var/lib/mysql
+            - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+        ports:
+            - "3306:3306"
+    redis:
+        image: redis:7-alpine
+        command: redis-server --appendonly yes
+        volumes:
+            - ./redis/data:/data
+        ports:
+            - "6379:6379"
+
+    backend:
+        build: ./backend
+        ports:
+            - "4000:4000"
+        environment:
+            DB_HOST: mysql
+            DB_USER: ${DB_USER}
+            DB_PASS: ${DB_PASS}
+            DB_NAME: ${DB_NAME}
+            REDIS_HOST: redis
+            PORT: 4000
+        depends_on:
+            - mysql
+            - redis
+        env_file:
+            - .env
+
+    target-alpha:
+        image: nginx:alpine
+
+
+    target-beta:
+        image: nginx:alpine
