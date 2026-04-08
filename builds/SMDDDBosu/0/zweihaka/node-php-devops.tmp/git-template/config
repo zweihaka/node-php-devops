@@ -1,0 +1,10 @@
+[init]
+	defaultBranch = none
+[fetch]
+	recurseSubmodules = false
+[credential]
+	interactive = never
+[gc]
+	autoDetach = false
+[include]
+	path = /home/zweihaka/projects/node-php-devops/builds/SMDDDBosu/0/zweihaka/node-php-devops.tmp/.gitlab-runner.ext.conf

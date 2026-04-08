@@ -14,10 +14,10 @@ FROM base
 
 WORKDIR /app
 
-COPY --from=builder /app/node_modules ./node_modules
-COPY package*.json ./
+COPY --chown=node:node --from=builder /app/node_modules ./node_modules
+COPY --chown=node:node package*.json ./
 
-COPY src/ ./src/
+COPY --chown=node:node src/ ./src/
 
 USER node
 

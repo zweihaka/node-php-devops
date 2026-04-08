@@ -1,12 +1,15 @@
 const express = require('express');
 const authRoutes = require('./routes/auth');
+const serverRoutes = require('./routes/servers');
+
+require('./worker');
 
 const app = express();
 
 require('./redis');
 
 app.use(express.json());
-
+app.use('/api/servers', serverRoutes);
 app.use('/api/auth', authRoutes);
 
 app.get('/health', (req, res) => {
