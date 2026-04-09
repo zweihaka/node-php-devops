@@ -31,6 +31,7 @@ make_env:
         - echo "DB_PASS=$DB_PASS" >> .env
         - echo "DB_NAME=$DB_NAME" >> .env
 
+
 deploy:
     stage: deploy
     script:
@@ -38,6 +39,7 @@ deploy:
         - docker pull $BACKEND_IMAGE
         - docker pull $FRONTEND_IMAGE
         - docker compose up -d --build
-
+    needs:
+        - make_env
     only:
         - main
