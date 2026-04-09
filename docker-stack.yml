@@ -76,8 +76,6 @@ services:
             - db_password
             - db_user
             - db_name
-        env_file:
-            - .env
         networks:
             - app-network
         deploy:
