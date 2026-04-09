@@ -126,7 +126,7 @@ configs:
 
 networks:
     app-network:
-        driver: overlay 
+        external: true
 
 secrets:
     db_password:
