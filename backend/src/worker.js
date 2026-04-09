@@ -27,6 +27,22 @@ const checkServer = (host, port) => {
     });
 };
 
+const waitForDB = async (retries = 5, delay = 5000) => {
+    for (let i = 0; i < retries; i++){
+        try {
+            await pool.query('SELECT 1');
+            console.log('MySQL is ready! Starting checks...');
+            return true;
+        } catch (err){
+            console.log(`[WAITING FOR DB] Retry ${i + 1}/${retries}...`);
+            await new Promise(resolve => setTimeout(resolve, delay));
+        }
+    }
+    console.error('Failed to connect to MySQL after multiple retries.');
+    process.exit(1);
+};
+
+
 const runChecks = async () => {
     try {
         const [servers] = await pool.execute('SELECT * FROM servers');
@@ -52,5 +68,7 @@ const runChecks = async () => {
     }
 };
 
-runChecks();
-setInterval(runChecks, 15000);
+waitForDB().then(() => {
+    runChecks();
+    setInterval(runChecks, 15000);
+});

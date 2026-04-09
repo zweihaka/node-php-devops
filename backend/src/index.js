@@ -1,8 +1,7 @@
 const express = require('express');
 const authRoutes = require('./routes/auth');
 const serverRoutes = require('./routes/servers');
-
-require('./worker');
+const axios = require('axios');
 
 const app = express();
 

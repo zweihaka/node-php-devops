@@ -60,6 +60,22 @@ services:
             - .env
         networks:
             - app-network
+    pinger:
+        build: ./backend
+        command: ["node", "src/worker.js"]
+        networks:
+            - app-network
+        environment:
+            DB_HOST: mysql
+            DB_USER: ${DB_USER}
+            DB_PASS: ${DB_PASS}
+            DB_NAME: ${DB_NAME}
+            REDIS_HOST: redis
+        depends_on:
+            - mysql
+            - redis
+        env_file:
+            - .env
 
     target-alpha:
         image: nginx:alpine
