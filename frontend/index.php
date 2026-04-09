@@ -138,8 +138,15 @@ curl_close($ch);
     </div>
 
     <?php
-    $upCount = count(array_filter($servers, fn($s) => $s['status'] === 'up'));
-    $total = count($servers);
+    $upCount = 0;
+    $total = 0;
+    if (is_array($servers)) {
+        $filteredServers = array_filter($servers, function($s){
+        return is_array($s) && isset($s['status']) && $s['status'] === 'up';
+      });
+      $upCount = count($filteredServers);
+      $total = count($servers);
+    }
     ?>
     <div class="stats">
         <span><?= $upCount ?></span> / <?= $total ?> SYSTEMS OPERATIONAL
