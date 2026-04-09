@@ -30,7 +30,10 @@ make_env:
         - echo "DB_USER=$DB_USER" >> .env
         - echo "DB_PASS=$DB_PASS" >> .env
         - echo "DB_NAME=$DB_NAME" >> .env
-
+    artifacts:
+        paths:
+            - .env
+        expire_in: 1 hour
 
 deploy:
     stage: deploy
