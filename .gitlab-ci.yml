@@ -31,6 +31,11 @@ deploy_swarm:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker pull $BACKEND_IMAGE
     - docker pull $FRONTEND_IMAGE
+    - mkdir -p secrets
+    - echo "$DB_PASS" > secrets/db_password.txt
+    - echo "$DB_USER" > secrets/db_user.txt
+    - echo "$DB_NAME" > secrets/db_name.txt
+    - echo "$JWT_SECRET" > secrets/jwt_secret.txt
     - export DB_USER=$DB_USER
     - export DB_PASS=$DB_PASS
     - export DB_NAME=$DB_NAME
