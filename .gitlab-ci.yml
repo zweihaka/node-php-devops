@@ -1,48 +1,39 @@
 stages:
-    - build
-    - deploy
+  - build
+  - deploy
 
 default:
-    tags:
-        - devops
+  tags:
+    - devops
 
 variables:
-    BACKEND_IMAGE: registry.gitlab.com/zweihaka/node-php-devops/backend:latest
-    FRONTEND_IMAGE: registry.gitlab.com/zweihaka/node-php-devops/frontend:latest
+  # Используем CI_REGISTRY_IMAGE, чтобы не хардкодить пути
+  BACKEND_IMAGE: $CI_REGISTRY_IMAGE/backend:latest
+  FRONTEND_IMAGE: $CI_REGISTRY_IMAGE/frontend-php:latest
 
 build_backend:
-    stage: build
-    script:
-        - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-        - docker build -t $BACKEND_IMAGE ./backend
-        - docker push $BACKEND_IMAGE
+  stage: build
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build -t $BACKEND_IMAGE ./backend
+    - docker push $BACKEND_IMAGE
 
 build_frontend:
-    stage: build
-    script:
-        - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-        - docker build -t $FRONTEND_IMAGE ./frontend
-        - docker push $FRONTEND_IMAGE
+  stage: build
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker build -t $FRONTEND_IMAGE ./frontend
+    - docker push $FRONTEND_IMAGE
 
-make_env:
-    stage: deploy
-    script:
-        - echo "DB_USER=$DB_USER" >> .env
-        - echo "DB_PASS=$DB_PASS" >> .env
-        - echo "DB_NAME=$DB_NAME" >> .env
-    artifacts:
-        paths:
-            - .env
-        expire_in: 1 hour
-
-deploy:
-    stage: deploy
-    script:
-        - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
-        - docker pull $BACKEND_IMAGE
-        - docker pull $FRONTEND_IMAGE
-        - docker compose up -d --build
-    needs:
-        - make_env
-    only:
-        - main
+deploy_swarm:
+  stage: deploy
+  script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+    - docker pull $BACKEND_IMAGE
+    - docker pull $FRONTEND_IMAGE
+    - export DB_USER=$DB_USER
+    - export DB_PASS=$DB_PASS
+    - export DB_NAME=$DB_NAME
+    - docker stack deploy -c docker-stack.yml uptime-stack
+  only:
+    - main
