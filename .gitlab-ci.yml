@@ -2,6 +2,10 @@ stages:
     - build
     - deploy
 
+default:
+    tags:
+        - devops
+
 variables:
     BACKEND_IMAGE: registry.gitlab.com/zweihaka/node-php-devops/backend:latest
     FRONTEND_IMAGE: registry.gitlab.com/zweihaka/node-php-devops/frontend:latest
