@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
     frontend-php:
         image: registry.gitlab.com/zweihaka/node-php-devops/frontend-php:latest
@@ -67,12 +65,14 @@ services:
             DB_USER: /run/secrets/db_user
             DB_PASS: /run/secrets/db_password
             DB_NAME: /run/secrets/db_name
+            JWT_SECRET: /run/secrets/jwt_secret
             REDIS_HOST: redis
             PORT: 4000
         secrets:
             - db_password
             - db_user
             - db_name
+            - jwt_secret
         networks:
             - app-network
         deploy:
