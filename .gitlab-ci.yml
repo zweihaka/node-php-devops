@@ -1,9 +1,32 @@
 stages:
-    - test
+    - build
+    - deploy
 
-test_job:
-    stage: test
-    tags:
-        - devops
+variables:
+    BACKEND_IMAGE: registry.gitlab.com/zweihaka/node-php-devops/backend:latest
+    FRONTEND_IMAGE: registry.gitlab.com/zweihaka/node-php-devops/frontend:latest
+
+ build_backend:
+    stage: build
     script:
-        - echo "Self-hosted runner is working"
+        - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+        - docker build -t $BACKEND_IMAGE ./backend
+        - docker push $BACKEND_IMAGE
+
+build_frontend:
+    stage: build
+    script:
+        - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+        - docker build -t $FRONTEND_IMAGE ./frontend
+        - docker push $FRONTEND_IMAGE
+
+deploy:
+    stage: deploy
+    script:
+        - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+        - docker pull $BACKEND_IMAGE
+        - docker pull $FRONTEND_IMAGE
+        - docker compose up -d --build
+
+    only:
+        - main
