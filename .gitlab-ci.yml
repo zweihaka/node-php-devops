@@ -7,9 +7,9 @@ default:
     - devops
 
 variables:
-  # Используем CI_REGISTRY_IMAGE, чтобы не хардкодить пути
   BACKEND_IMAGE: $CI_REGISTRY_IMAGE/backend:latest
   FRONTEND_IMAGE: $CI_REGISTRY_IMAGE/frontend-php:latest
+  FRONTEND_WEB_IMAGE: $CI_REGISTRY_IMAGE/frontend-web:latest
 
 build_backend:
   stage: build
@@ -24,6 +24,14 @@ build_frontend:
     - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
     - docker build -t $FRONTEND_IMAGE ./frontend
     - docker push $FRONTEND_IMAGE
+
+build_frontend_web:
+    stage: build
+    script:
+        - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+        - docker build -t $FRONTEND_IMAGE ./frontend/nginx
+        - docker push $FRONTEND_WEB_IMAGE
+
 
 deploy_swarm:
   stage: deploy

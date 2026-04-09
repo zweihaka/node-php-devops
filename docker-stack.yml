@@ -11,14 +11,11 @@ services:
                 condition: on-failure
 
     frontend-web:
-        image: nginx:alpine
+        image: registry.gitlab.com/zweihaka/node-php-devops/frontend-web:latest
         ports:
             - "80:80"
         networks:
             - app-network
-        configs:
-            - source: nginx_conf
-              target: /etc/nginx/conf.d/default.conf
         deploy:
             replicas: 2
 
