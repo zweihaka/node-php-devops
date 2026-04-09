@@ -24,3 +24,6 @@ CREATE TABLE IF NOT EXISTS checks (
     FOREIGN KEY (server_id) REFERENCES servers(id)
 );
 
+INSERT INTO servers (name, host, port) VALUES ('Alpha', 'target-alpha', '80');
+INSERT INTO servers (name, host, port) VALUES ('Beta', 'target-beta', '80');
+INSERT INTO servers (name, host, port) VALUES ('Gamma', 'target-gamma', '80');
