@@ -24,6 +24,13 @@ build_frontend:
         - docker build -t $FRONTEND_IMAGE ./frontend
         - docker push $FRONTEND_IMAGE
 
+make_env:
+    stage: deploy
+    script:
+        - echo "DB_USER=$DB_USER" >> .env
+        - echo "DB_PASS=$DB_PASS" >> .env
+        - echo "DB_NAME=$DB_NAME" >> .env
+
 deploy:
     stage: deploy
     script:
