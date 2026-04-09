@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS checks (
     FOREIGN KEY (server_id) REFERENCES servers(id)
 );
 
-INSERT INTO servers (name, host, port) VALUES ('Alpha', 'target-alpha', '80');
-INSERT INTO servers (name, host, port) VALUES ('Beta', 'target-beta', '80');
-INSERT INTO servers (name, host, port) VALUES ('Gamma', 'target-gamma', '80');
+INSERT INTO users (username, password_hash) 
+VALUES ('zweihaka', '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGGa31LS')
+ON DUPLICATE KEY UPDATE username=username;
+
+INSERT INTO servers (name, host, port, user_id) VALUES 
+('Alpha', 'target-alpha', 80, (SELECT id FROM users WHERE username = 'zweihaka' LIMIT 1)),
+('Beta', 'target-beta', 80, (SELECT id FROM users WHERE username = 'zweihaka' LIMIT 1)),
+('Gamma', 'target-gamma', 80, (SELECT id FROM users WHERE username = 'zweihaka' LIMIT 1));
