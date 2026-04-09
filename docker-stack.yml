@@ -81,8 +81,8 @@ services:
         deploy:
             replicas: 2
 
-    pinger:
-        image: registry.gitlab.com/zweihaka/node-php-devops/pinger:latest
+    worker:
+        image: registry.gitlab.com/zweihaka/node-php-devops/backend:latest
         command: ["node", "src/worker.js"]
         environment:
             DB_HOST: mysql
