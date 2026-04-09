@@ -23,3 +23,4 @@ CREATE TABLE IF NOT EXISTS checks (
     checked_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (server_id) REFERENCES servers(id)
 );
+

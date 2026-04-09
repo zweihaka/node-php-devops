@@ -1,0 +1,147 @@
+version: '3.8'
+
+services:
+    frontend-php:
+        image: registry.gitlab.com/zweihaka/node-php-devops/frontend-php:latest
+        networks:
+            - app-network
+        deploy:
+            replicas: 2 
+            restart_policy:
+                condition: on-failure
+
+    frontend-web:
+        image: nginx:alpine
+        ports:
+            - "80:80"
+        networks:
+            - app-network
+        configs:
+            - source: nginx_conf
+              target: /etc/nginx/conf.d/default.conf
+        deploy:
+            replicas: 2
+
+    mysql:
+        image: mysql:8.0
+        environment:
+            MYSQL_ROOT_PASSWORD_FILE: /run/secrets/db_password
+            MYSQL_DATABASE_FILE: /run/secrets/db_name
+            MYSQL_USER_FILE: /run/secrets/db_user
+            MYSQL_PASSWORD_FILE: /run/secrets/db_password
+        secrets:
+            - db_password
+            - db_user
+            - db_name
+        volumes:
+            - mysql_data:/var/lib/mysql
+        configs:
+            - source: db_init
+              target: /docker-entrypoint-initdb.d/init.sql
+        ports:
+            - "3306:3306"
+        networks:
+            - app-network
+        deploy:
+            placement:
+                constraints:
+                    - node.role == manager 
+
+    redis:
+        image: redis:7-alpine
+        command: redis-server --appendonly yes
+        volumes:
+            - redis_data:/data
+        ports:
+            - "6379:6379"
+        networks:
+            - app-network
+        deploy:
+            placement:
+                constraints:
+                    - node.role == manager
+
+    backend:
+        image: registry.gitlab.com/zweihaka/node-php-devops/backend:latest
+        ports:
+            - "4000:4000"
+        environment:
+            DB_HOST: mysql
+            DB_USER: /run/secrets/db_user
+            DB_PASS: /run/secrets/db_password
+            DB_NAME: /run/secrets/db_name
+            REDIS_HOST: redis
+            PORT: 4000
+        secrets:
+            - db_password
+            - db_user
+            - db_name
+        env_file:
+            - .env
+        networks:
+            - app-network
+        deploy:
+            replicas: 2
+
+    pinger:
+        image: registry.gitlab.com/zweihaka/node-php-devops/pinger:latest
+        command: ["node", "src/worker.js"]
+        environment:
+            DB_HOST: mysql
+            DB_USER: /run/secrets/db_user
+            DB_PASS: /run/secrets/db_password
+            DB_NAME: /run/secrets/db_name
+            REDIS_HOST: redis
+        secrets:
+            - db_password
+            - db_user
+            - db_name
+        networks:
+            - app-network
+        deploy:
+            replicas: 1
+
+    target-alpha:
+        image: nginx:alpine
+        networks:
+            - app-network
+
+    target-beta:
+        image: nginx:alpine
+        networks:
+            - app-network
+
+    target-gamma:
+        image: nginx:alpine
+        networks:
+            - app-network
+
+volumes:
+    mysql_data:
+        driver: local
+    redis_data:
+        driver: local
+
+configs:
+    nginx_conf:
+        file: ./frontend/nginx/site.conf
+
+    db_init:
+        file: ./db/init.sql
+
+networks:
+    app-network:
+        driver: overlay 
+
+secrets:
+    db_password:
+        file: ./secrets/db_password.txt
+
+    db_user:
+        file: ./secrets/db_user.txt
+
+    db_name:
+        file: ./secrets/db_name.txt
+
+    jwt_secret:
+        file: ./secrets/jwt_secret.txt
