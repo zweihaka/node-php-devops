@@ -107,3 +107,23 @@ waitForDB().then(() => {
   runChecks();
   setInterval(runChecks, 15000);
 });
+
+const http = require('http');
+
+// --- HTTP Server for Health Checks & Metrics ---
+const PORT = 4002;
+
+const server = http.createServer(async (req, res) => {
+  if (req.url === '/health' || req.url === '/metrics') {
+    // For now, we'll just return a 200 OK to keep Prometheus happy
+    res.writeHead(200, { 'Content-Type': 'text/plain' });
+    res.end('OK');
+  } else {
+    res.writeHead(404);
+    res.end();
+  }
+});
+
+server.listen(PORT, () => {
+  console.log(`🚀 Health check server listening on port ${PORT}`);
+});
