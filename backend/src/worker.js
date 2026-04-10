@@ -1,3 +1,19 @@
+const fs = require('fs');
+
+const secretKeys = ['DB_PASS', 'DB_USER', 'DB_NAME'];
+
+secretKeys.forEach(key = > {
+    const val = process.env[key];
+    if (val && val.startsWith('/run/secrets/')){
+        try {
+            process.env[key] = fs.readFileSync(val, 'utf8').trim();
+            console.log(`Secret ${key} loaded from file`);
+        } catch(e){
+            console.error (`Could not load secret ${key}`);
+        }
+    }
+});
+
 const pool = require('./db');
 const redis = require('./redis');
 const net = require('net');
