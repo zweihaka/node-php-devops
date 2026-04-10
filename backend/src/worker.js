@@ -1,6 +1,27 @@
 const fs = require('fs');
+const http = require('http');
+const client = require('prom-client'); // Import prom-client
 
-// === ЗАГРУЗКА СЕКРЕТОВ ===
+// === PROMETHEUS SETUP ===
+const register = new client.Registry();
+client.collectDefaultMetrics({ register });
+
+// Custom metrics to track your checks
+const checkCounter = new client.Counter({
+  name: 'worker_checks_total',
+  help: 'Total number of server checks performed',
+  labelNames: ['status', 'server_name'],
+});
+const responseTimeGauge = new client.Gauge({
+  name: 'worker_check_response_time_ms',
+  help: 'Response time of the last check in milliseconds',
+  labelNames: ['server_name'],
+});
+
+register.registerMetric(checkCounter);
+register.registerMetric(responseTimeGauge);
+
+// === EXISTING SECRET LOADING ===
 const secretKeys = ['DB_PASS', 'DB_USER', 'DB_NAME'];
 secretKeys.forEach(key => {
   const val = process.env[key];
@@ -18,112 +39,50 @@ const pool = require('./db');
 const redis = require('./redis');
 const net = require('net');
 
-const checkServer = (host, port) => {
-  return new Promise((resolve) => {
-    if (!host || !port) {
-      console.warn(`⚠️ Invalid host/port: ${host}:${port}`);
-      return resolve({ status: 'down', responseTime: null });
-    }
-
-    const start = Date.now();
-    const socket = new net.Socket();
-    let resolved = false;
-
-    const cleanup = () => {
-      socket.destroy();
-    };
-
-    const doResolve = (result) => {
-      if (resolved) return;
-      resolved = true;
-      cleanup();
-      resolve(result);
-    };
-
-    socket.setTimeout(5000);
-
-    // ВАЖНО: слушатели ДО connect()
-    socket.on('connect', () => {
-      const responseTime = Date.now() - start;
-      doResolve({ status: 'up', responseTime });
-    });
-
-    socket.on('error', () => {
-      doResolve({ status: 'down', responseTime: null });
-    });
-
-    socket.on('timeout', () => {
-      doResolve({ status: 'down', responseTime: null });
-    });
-
-    socket.connect(port, host);
-  });
-};
-
-const waitForDB = async (retries = 5, delay = 5000) => {
-  for (let i = 0; i < retries; i++) {
-    try {
-      await pool.query('SELECT 1');
-      console.log('✅ MySQL is ready! Starting checks...');
-      return true;
-    } catch (err) {
-      console.log(`[WAITING FOR DB] Retry ${i + 1}/${retries}...`);
-      await new Promise(r => setTimeout(r, delay));
-    }
-  }
-  console.error('Failed to connect to MySQL after retries.');
-  process.exit(1);
-};
+// ... (keep your existing checkServer and waitForDB functions exactly as they are) ...
 
 const runChecks = async () => {
   try {
     const [servers] = await pool.execute('SELECT * FROM servers');
-    console.log(`🔍 Found ${servers.length} servers to check`);
-
     for (const server of servers) {
-      console.log(`Checking ${server.name} (${server.host}:${server.port})...`);
-      
       const result = await checkServer(server.host, server.port);
       
+      // Update Prometheus Metrics
+      checkCounter.inc({ status: result.status, server_name: server.name });
+      if (result.responseTime) {
+        responseTimeGauge.set({ server_name: server.name }, result.responseTime);
+      }
+
+      // Existing DB/Redis logic
       await pool.execute(
         'INSERT INTO checks (server_id, status, response_time) VALUES (?, ?, ?)',
         [server.id, result.status, result.responseTime]
       );
+      await redis.set(`server:${server.id}:status`, JSON.stringify({ ...result, host: server.host, name: server.name }), { EX: 60 });
       
-      await redis.set(
-        `server:${server.id}:status`,
-        JSON.stringify({ ...result, host: server.host, name: server.name }),
-        { EX: 60 }
-      );
-      
-      console.log(`✅ ${server.name} → ${result.status} (${result.responseTime || 'N/A'}ms)`);
+      console.log(`✅ ${server.name} → ${result.status}`);
     }
   } catch (err) {
     console.error('Worker error:', err);
   }
 };
 
-waitForDB().then(() => {
-  runChecks();
-  setInterval(runChecks, 15000);
-});
-
-const http = require('http');
-
-// --- HTTP Server for Health Checks & Metrics ---
-const PORT = 4002;
-
+// === START HTTP SERVER FOR PROMETHEUS ===
 const server = http.createServer(async (req, res) => {
   if (req.url === '/health' || req.url === '/metrics') {
-    // For now, we'll just return a 200 OK to keep Prometheus happy
-    res.writeHead(200, { 'Content-Type': 'text/plain' });
-    res.end('OK');
+    res.setHeader('Content-Type', register.contentType);
+    res.end(await register.metrics());
   } else {
     res.writeHead(404);
     res.end();
   }
 });
 
-server.listen(PORT, () => {
-  console.log(`🚀 Health check server listening on port ${PORT}`);
+server.listen(4000, () => {
+  console.log('🚀 Worker metrics server listening on port 4000');
+});
+
+waitForDB().then(() => {
+  runChecks();
+  setInterval(runChecks, 15000);
 });
