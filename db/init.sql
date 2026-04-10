@@ -25,8 +25,8 @@ CREATE TABLE IF NOT EXISTS checks (
 );
 
 INSERT INTO users (username, password_hash) 
-VALUES ('zweihaka', '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGGa31LS')
-ON DUPLICATE KEY UPDATE username=username;
+VALUES ('zweihaka', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi') 
+ON DUPLICATE KEY UPDATE password_hash = VALUES(password_hash);
 
 INSERT INTO servers (name, host, port, user_id) VALUES 
 ('Alpha', 'target-alpha', 80, (SELECT id FROM users WHERE username = 'zweihaka' LIMIT 1)),
