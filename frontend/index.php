@@ -1,4 +1,4 @@
-<?php
+<?php   
 $api = getenv('API_URL') ?: 'http://backend:4000';
 $token = $_COOKIE['token'] ?? null;
 
