@@ -1,30 +1,6 @@
 const fs = require('fs');
-const http = require('http');
-const net = require('net');
-const client = require('prom-client');
-const pool = require('./db');
-const redis = require('./redis');
 
-// === 1. PROMETHEUS METRICS SETUP ===
-const register = new client.Registry();
-client.collectDefaultMetrics({ register });
-
-const checkCounter = new client.Counter({
-  name: 'worker_checks_total',
-  help: 'Total number of server checks performed',
-  labelNames: ['status', 'server_name'],
-});
-
-const responseTimeGauge = new client.Gauge({
-  name: 'worker_check_response_time_ms',
-  help: 'Response time of the last check in milliseconds',
-  labelNames: ['server_name'],
-});
-
-register.registerMetric(checkCounter);
-register.registerMetric(responseTimeGauge);
-
-// === 2. SECRET LOADING ===
+// === ЗАГРУЗКА СЕКРЕТОВ ===
 const secretKeys = ['DB_PASS', 'DB_USER', 'DB_NAME'];
 secretKeys.forEach(key => {
   const val = process.env[key];
@@ -38,30 +14,48 @@ secretKeys.forEach(key => {
   }
 });
 
-// === 3. CORE LOGIC FUNCTIONS ===
+const pool = require('./db');
+const redis = require('./redis');
+const net = require('net');
 
 const checkServer = (host, port) => {
   return new Promise((resolve) => {
     if (!host || !port) {
+      console.warn(`⚠️ Invalid host/port: ${host}:${port}`);
       return resolve({ status: 'down', responseTime: null });
     }
+
     const start = Date.now();
     const socket = new net.Socket();
     let resolved = false;
 
-    socket.setTimeout(5000);
+    const cleanup = () => {
+      socket.destroy();
+    };
+
     const doResolve = (result) => {
       if (resolved) return;
       resolved = true;
-      socket.destroy();
+      cleanup();
       resolve(result);
     };
 
+    socket.setTimeout(5000);
+
+    // ВАЖНО: слушатели ДО connect()
     socket.on('connect', () => {
-      doResolve({ status: 'up', responseTime: Date.now() - start });
+      const responseTime = Date.now() - start;
+      doResolve({ status: 'up', responseTime });
     });
-    socket.on('error', () => doResolve({ status: 'down', responseTime: null }));
-    socket.on('timeout', () => doResolve({ status: 'down', responseTime: null }));
+
+    socket.on('error', () => {
+      doResolve({ status: 'down', responseTime: null });
+    });
+
+    socket.on('timeout', () => {
+      doResolve({ status: 'down', responseTime: null });
+    });
+
     socket.connect(port, host);
   });
 };
@@ -77,50 +71,40 @@ const waitForDB = async (retries = 5, delay = 5000) => {
       await new Promise(r => setTimeout(r, delay));
     }
   }
+  console.error('Failed to connect to MySQL after retries.');
   process.exit(1);
 };
 
 const runChecks = async () => {
   try {
     const [servers] = await pool.execute('SELECT * FROM servers');
+    console.log(`🔍 Found ${servers.length} servers to check`);
+
     for (const server of servers) {
+      console.log(`Checking ${server.name} (${server.host}:${server.port})...`);
+      
       const result = await checkServer(server.host, server.port);
       
-      // Update Prometheus Metrics
-      checkCounter.inc({ status: result.status, server_name: server.name });
-      if (result.responseTime) {
-        responseTimeGauge.set({ server_name: server.name }, result.responseTime);
-      }
-
-      // DB and Redis updates
       await pool.execute(
         'INSERT INTO checks (server_id, status, response_time) VALUES (?, ?, ?)',
         [server.id, result.status, result.responseTime]
       );
-      await redis.set(`server:${server.id}:status`, JSON.stringify({ ...result, host: server.host, name: server.name }), { EX: 60 });
+      
+      await redis.set(
+        `server:${server.id}:status`,
+        JSON.stringify({ ...result, host: server.host, name: server.name }),
+        { EX: 60 }
+      );
+      
+      console.log(`✅ ${server.name} → ${result.status} (${result.responseTime || 'N/A'}ms)`);
     }
   } catch (err) {
     console.error('Worker error:', err);
   }
 };
 
-// === 4. HTTP SERVER FOR PROMETHEUS ===
-const server = http.createServer(async (req, res) => {
-  if (req.url === '/health' || req.url === '/metrics') {
-    res.setHeader('Content-Type', register.contentType);
-    res.end(await register.metrics());
-  } else {
-    res.writeHead(404);
-    res.end();
-  }
-});
-
-server.listen(4000, () => {
-  console.log('🚀 Worker metrics server listening on port 4000');
-});
-
-// === 5. EXECUTION ===
 waitForDB().then(() => {
   runChecks();
   setInterval(runChecks, 15000);
 });
+
