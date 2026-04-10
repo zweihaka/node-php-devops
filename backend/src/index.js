@@ -1,12 +1,7 @@
 const fs = require('fs');
+
+// === СЕКРЕТЫ — САМОЕ ПЕРВОЕ, ЧТО ВЫПОЛНЯЕТСЯ ===
 const secretKeys = ['DB_PASS', 'DB_USER', 'DB_NAME', 'JWT_SECRET'];
-
-const express = require('express');
-const authRoutes = require('./routes/auth');
-const serverRoutes = require('./routes/servers');
-const app = express();
-
-// === ЗАГРУЗКА СЕКРЕТОВ ===
 secretKeys.forEach(key => {
   const val = process.env[key];
   if (val && val.startsWith('/run/secrets/')) {
@@ -18,6 +13,12 @@ secretKeys.forEach(key => {
     }
   }
 });
+
+const express = require('express');
+const authRoutes = require('./routes/auth');
+const serverRoutes = require('./routes/servers');
+
+const app = express();
 
 require('./redis'); // теперь секреты уже загружены
 
