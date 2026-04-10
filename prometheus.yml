@@ -23,10 +23,3 @@ scrape_configs:
         - targets: ['backend:4000']
     metrics_path: '/metrics'
     scrape_timeout: 10s
-
-  - job_name: 'worker'
-    dns_sd_configs:
-      - names: ['tasks.worker']
-        type: 'A'
-        port: 4000
-    metrics_path: '/health'
